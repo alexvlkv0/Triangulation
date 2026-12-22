@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF8"?>
+
+<?import java.awt.Menu?>
+<?import java.awt.MenuBar?>
+<?import java.awt.Canvas?>
+<?import javafx.scene.layout.AnchorPane?>
+<?import javafx.scene.layout.BorderPane?>
+
+<BorderPane xmlns="http://javafx.com/javafx"
+            xmlns:fx="http://javafx.com/fxml"
+            fx:controller="com.fractals.fxapp.FractalsAppController"
+            prefWidth="900" prefHeight="600">
+
+    <top>
+        <MenuBar>
+            <Menu text="View">
+                <MenuItem text="Reset Viewport" onAction="#onResetViewport"/>
+            </Menu>
+            <Menu text="Fractal">
+                <MenuItem text="Mandelbrot" onAction="#onSelectMandelbrot"/>
+                <MenuItem text="Sierpinski" onAction="#onSelectSierpinski"/>
+            </Menu>
+        </MenuBar>
+    </top>
+
+    <center>
+        <AnchorPane fx:id="anchorPane">
+            <Canvas fx:id="canvas" width="800" height="600" AnchorPane.leftAnchor="0.0" AnchorPane.topAnchor="0.0"/>
+        </AnchorPane>
+    </center>
+</BorderPane>
