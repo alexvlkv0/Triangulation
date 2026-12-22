@@ -1,0 +1,197 @@
+package org.example.objreader;
+
+import org.example.dataTypes.Model;
+import org.example.dataTypes.Polygon;
+import org.example.dataTypes.Vector2f;
+import org.example.dataTypes.Vector3f;
+
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Scanner;
+
+/**
+ * Чтение полигональной модели из текста Wavefront OBJ.
+ * <p>
+ * Адаптировано из учебного проекта hojik1/CGVSU (Task3/ObjReaderInitial):
+ * пакет заменён на {@code org.example.objreader}, импорты — на
+ * {@code org.example.dataTypes.*}, полигон создаётся через конструктор
+ * {@link Polygon#Polygon(ArrayList, ArrayList, ArrayList)}.
+ * <p>
+ * Дополнительно (минимальное исправление разбора пробельных символов) каждая
+ * строка обрезается ({@link String#trim()}), пустые строки и пустые токены
+ * пропускаются. Это позволяет читать модели, у которых строки имеют ведущие
+ * или хвостовые пробелы (например, Torus.obj, TeapotNoUV.obj, Triangle.obj).
+ * <p>
+ * Отрицательные индексы и проверка выхода индексов за пределы массивов
+ * модели не поддерживаются: это относится к полной задаче №1 и намеренно
+ * не реализовано.
+ */
+public class ObjReader {
+
+    private static final String OBJ_VERTEX_TOKEN = "v";
+    private static final String OBJ_TEXTURE_TOKEN = "vt";
+    private static final String OBJ_NORMAL_TOKEN = "vn";
+    private static final String OBJ_FACE_TOKEN = "f";
+
+    /**
+     * Читает OBJ-содержимое в новую модель.
+     *
+     * @param fileContent текст OBJ-файла
+     * @return модель с вершинами, текстурными вершинами, нормалями и полигонами
+     * @throws ObjReaderException если строка содержит некорректные числа,
+     *                            аргументов меньше, чем нужно, или неверный формат грани
+     */
+    public static Model read(String fileContent) {
+        Model result = new Model();
+
+        int lineInd = 0;
+        try (Scanner scanner = new Scanner(fileContent)) {
+            while (scanner.hasNextLine()) {
+                final String rawLine = scanner.nextLine();
+                ++lineInd;
+
+                // Исправление разбора пробельных символов: обрезаем строку,
+                // чтобы ведущие пробелы не превращались в пустой токен, а
+                // хвостовые не попадали в аргументы.
+                final String line = rawLine.trim();
+                if (line.isEmpty()) {
+                    continue;
+                }
+
+                ArrayList<String> wordsInLine = new ArrayList<String>(Arrays.asList(line.split("\\s+")));
+                // На случай нестандартных разделителей: пустые токены не должны
+                // участвовать в разборе (иначе " v 0 0 0" или "f 1 2 3 " ломались бы).
+                wordsInLine.removeIf(String::isEmpty);
+                if (wordsInLine.isEmpty()) {
+                    continue;
+                }
+
+                final String token = wordsInLine.get(0);
+                wordsInLine.remove(0);
+
+                // Для структур типа вершин методы написаны так, чтобы ничего не знать о внешней среде.
+                // Они принимают только то, что им нужно для работы, а возвращают только то, что могут создать.
+                // Исключение - индекс строки. Он прокидывается, чтобы выводить сообщение об ошибке.
+                // Могло быть иначе. Например, метод parseVertex мог вместо возвращения вершины принимать вектор вершин
+                // модели или сам класс модели, работать с ним.
+                // Но такой подход может привести к большему количеству ошибок в коде. Например, в нем что-то может
+                // тайно сделаться с классом модели.
+                // А еще это портит читаемость
+                // И не стоит забывать про тесты. Чем проще вам задать данные для теста, проверить, что метод рабочий,
+                // тем лучше.
+                switch (token) {
+                    case OBJ_VERTEX_TOKEN -> result.vertices.add(parseVertex(wordsInLine, lineInd));
+                    case OBJ_TEXTURE_TOKEN -> result.textureVertices.add(parseTextureVertex(wordsInLine, lineInd));
+                    case OBJ_NORMAL_TOKEN -> result.normals.add(parseNormal(wordsInLine, lineInd));
+                    case OBJ_FACE_TOKEN -> result.polygons.add(parseFace(wordsInLine, lineInd));
+                    default -> {
+                    }
+                }
+            }
+        }
+
+        return result;
+    }
+
+    // Всем методам кроме основного я поставил модификатор доступа protected, чтобы обращаться к ним в тестах
+    protected static Vector3f parseVertex(final ArrayList<String> wordsInLineWithoutToken, int lineInd) {
+        try {
+            return new Vector3f(
+                    Float.parseFloat(wordsInLineWithoutToken.get(0)),
+                    Float.parseFloat(wordsInLineWithoutToken.get(1)),
+                    Float.parseFloat(wordsInLineWithoutToken.get(2)));
+
+        } catch (NumberFormatException e) {
+            throw new ObjReaderException("Failed to parse float value.", lineInd);
+
+        } catch (IndexOutOfBoundsException e) {
+            throw new ObjReaderException("Too few vertex arguments.", lineInd);
+        }
+    }
+
+    protected static Vector2f parseTextureVertex(final ArrayList<String> wordsInLineWithoutToken, int lineInd) {
+        try {
+            return new Vector2f(
+                    Float.parseFloat(wordsInLineWithoutToken.get(0)),
+                    Float.parseFloat(wordsInLineWithoutToken.get(1)));
+
+        } catch (NumberFormatException e) {
+            throw new ObjReaderException("Failed to parse float value.", lineInd);
+
+        } catch (IndexOutOfBoundsException e) {
+            throw new ObjReaderException("Too few texture vertex arguments.", lineInd);
+        }
+    }
+
+    protected static Vector3f parseNormal(final ArrayList<String> wordsInLineWithoutToken, int lineInd) {
+        try {
+            return new Vector3f(
+                    Float.parseFloat(wordsInLineWithoutToken.get(0)),
+                    Float.parseFloat(wordsInLineWithoutToken.get(1)),
+                    Float.parseFloat(wordsInLineWithoutToken.get(2)));
+
+        } catch (NumberFormatException e) {
+            throw new ObjReaderException("Failed to parse float value.", lineInd);
+
+        } catch (IndexOutOfBoundsException e) {
+            throw new ObjReaderException("Too few normal arguments.", lineInd);
+        }
+    }
+
+    protected static Polygon parseFace(final ArrayList<String> wordsInLineWithoutToken, int lineInd) {
+        ArrayList<Integer> onePolygonVertexIndices = new ArrayList<Integer>();
+        ArrayList<Integer> onePolygonTextureVertexIndices = new ArrayList<Integer>();
+        ArrayList<Integer> onePolygonNormalIndices = new ArrayList<Integer>();
+
+        for (String s : wordsInLineWithoutToken) {
+            // Пустые токены (например, от лишних пробелов) не являются вершинами грани.
+            if (s == null || s.isEmpty()) {
+                continue;
+            }
+            parseFaceWord(s, onePolygonVertexIndices, onePolygonTextureVertexIndices, onePolygonNormalIndices, lineInd);
+        }
+
+        // Адаптация под dataTypes проекта: индексы передаются в конструктор.
+        // Пустые списки означают отсутствие текстурных/нормальных индексов у грани.
+        return new Polygon(onePolygonVertexIndices, onePolygonTextureVertexIndices, onePolygonNormalIndices);
+    }
+
+    // Обратите внимание, что для чтения полигонов я выделил еще один вспомогательный метод.
+    // Это бывает очень полезно и с точки зрения структурирования алгоритма в голове, и с точки зрения тестирования.
+    // В радикальных случаях не бойтесь выносить в отдельные методы и тестировать код из одной-двух строчек.
+    protected static void parseFaceWord(
+            String wordInLine,
+            ArrayList<Integer> onePolygonVertexIndices,
+            ArrayList<Integer> onePolygonTextureVertexIndices,
+            ArrayList<Integer> onePolygonNormalIndices,
+            int lineInd) {
+        try {
+            String[] wordIndices = wordInLine.split("/");
+            switch (wordIndices.length) {
+                case 1 -> {
+                    onePolygonVertexIndices.add(Integer.parseInt(wordIndices[0]) - 1);
+                }
+                case 2 -> {
+                    onePolygonVertexIndices.add(Integer.parseInt(wordIndices[0]) - 1);
+                    onePolygonTextureVertexIndices.add(Integer.parseInt(wordIndices[1]) - 1);
+                }
+                case 3 -> {
+                    onePolygonVertexIndices.add(Integer.parseInt(wordIndices[0]) - 1);
+                    onePolygonNormalIndices.add(Integer.parseInt(wordIndices[2]) - 1);
+                    if (!wordIndices[1].equals("")) {
+                        onePolygonTextureVertexIndices.add(Integer.parseInt(wordIndices[1]) - 1);
+                    }
+                }
+                default -> {
+                    throw new ObjReaderException("Invalid element size.", lineInd);
+                }
+            }
+
+        } catch (NumberFormatException e) {
+            throw new ObjReaderException("Failed to parse int value.", lineInd);
+
+        } catch (IndexOutOfBoundsException e) {
+            throw new ObjReaderException("Too few arguments.", lineInd);
+        }
+    }
+}

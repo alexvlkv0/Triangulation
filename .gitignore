@@ -1,0 +1,8 @@
+target/
+out/
+.idea/
+*.iml
+.vscode/
+
+CGBook-*.pdf
+CGBook-*.txt
