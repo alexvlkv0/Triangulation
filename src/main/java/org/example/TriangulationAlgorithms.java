@@ -62,7 +62,7 @@ public class TriangulationAlgorithms {
         }
 
         ArrayList<Integer> result = new ArrayList<>();
-        result.add(sourceIndices.get(0));
+        result.add(sourceIndices.getFirst());
         result.add(sourceIndices.get(vertexPosition - 1));
         result.add(sourceIndices.get(vertexPosition));
         return result;
